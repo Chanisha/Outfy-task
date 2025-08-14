@@ -32,20 +32,16 @@
         opacity: 0;
       }
 
-      h1 {
-        font-size: 3rem;
-        margin-bottom: 0.5rem;
-      }
-
-      p {
-        font-size: 1.2rem;
-        margin-bottom: 1rem;
-      }
-
-      img {
+      .scene img {
         width: 400px;
+        height: 300px;
         border-radius: 20px;
         box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+        object-fit: cover;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
       }
 
       /* Scene background colors */
@@ -59,17 +55,34 @@
         background: linear-gradient(135deg, #fc466b, #3f5efb);
       }
 
-      /* Persistent logo bottom-right */
+      /* Persistent circular logo bottom-right */
       .logo {
         position: fixed;
         bottom: 20px;
         right: 20px;
         width: 80px;
-        height: 80px; /* force square size */
-        border-radius: 50%; /* makes it a perfect circle */
-        object-fit: cover; /* ensures the image fills the circle */
+        height: 80px;
+        border-radius: 50%;
+        object-fit: cover;
         z-index: 999;
-        cursor: default;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 18px;
+      }
+
+      /* Placeholder images */
+      .placeholder-img {
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 24px;
       }
     </style>
   </head>
@@ -97,48 +110,121 @@
       const logo = document.querySelector(".logo");
 
       function runSceneAnimation(sceneEl) {
-        let tl = gsap.timeline();
+        const tl = gsap.timeline();
 
-        tl.to(sceneEl, { opacity: 1, duration: 1 });
+        // Fade in the scene
+        tl.to(sceneEl, { opacity: 1, duration: 0.5 });
 
-        let picture = sceneEl.querySelector("img");
+        const picture = sceneEl.querySelector("img, .placeholder-img");
         if (picture) {
-          tl.from(
+          // Create blurred copies
+          const blur1 = picture.cloneNode(true);
+          const blur2 = picture.cloneNode(true);
+
+          // Get the dimensions and position from the original
+          const rect = picture.getBoundingClientRect();
+          const computedStyle = window.getComputedStyle(picture);
+
+          // Apply consistent positioning and styling to all layers
+          [blur1, blur2, picture].forEach((el, index) => {
+            el.style.position = "absolute";
+            el.style.top = "50%";
+            el.style.left = "50%";
+            el.style.transform = "translate(-50%, -50%)";
+            el.style.width = "400px";
+            el.style.height = "300px";
+            el.style.borderRadius = "20px";
+            el.style.boxShadow = "0 12px 30px rgba(0, 0, 0, 0.25)";
+            el.style.pointerEvents = "none";
+          });
+
+          // Set z-index for proper layering (blur1 bottom, blur2 middle, picture top)
+          blur1.style.zIndex = "10";
+          blur2.style.zIndex = "11";
+          picture.style.zIndex = "12";
+
+          // Apply blur effects
+          blur1.style.filter = "blur(15px)";
+          blur2.style.filter = "blur(8px)";
+
+          // Add blurred layers to scene
+          sceneEl.appendChild(blur1);
+          sceneEl.appendChild(blur2);
+
+          // Set initial states - all hidden
+          gsap.set([blur1, blur2, picture], {
+            scale: 0.3,
+            opacity: 0,
+            transformOrigin: "center center",
+          });
+
+          // Animation sequence with spring easing
+          const springConfig = "elastic.out(1, 0.3)";
+
+          // 1) blur1 springs in first
+          tl.to(blur1, {
+            scale: 1,
+            opacity: 1,
+            duration: 1.2,
+            ease: springConfig,
+          });
+
+          // 2) blur2 springs in over blur1 (completely covering it)
+          tl.to(
+            blur2,
+            {
+              scale: 2,
+              opacity: 1,
+              duration: 1.2,
+              ease: springConfig,
+            },
+            "-=0.7" // Start before blur1 finishes
+          );
+
+          // 3) actual image springs in over blur2 (completely covering it)
+          tl.to(
             picture,
             {
-              scale: 0.4,
-              opacity: 0,
-              duration: 1.3,
-              ease: "elastic.out(1, 0.5)",
+              scale: 3,
+              opacity: 1,
+              duration: 1.2,
+              ease: springConfig,
             },
-            "-=0.3"
+            "-=0.8" // Start before blur2 finishes
           );
-        }
 
-        tl.to(sceneEl, { opacity: 0, duration: 1 }, "+=2");
+          // Hold the final image, then fade out the whole scene
+          tl.to(sceneEl, { opacity: 0, duration: 0.8 }, "+=1.5");
+
+          // Clean up the cloned elements after animation
+          tl.add(() => {
+            if (blur1.parentNode) blur1.remove();
+            if (blur2.parentNode) blur2.remove();
+          });
+        }
 
         return tl;
       }
 
-      const showReel = gsap.timeline({ repeat: 0 });
+      const showReel = gsap.timeline({ repeat: -1, repeatDelay: 1 });
 
-      // Play each scene
+      // Add each scene's animation
       allScenes.forEach((sceneBlock) => {
         showReel.add(runSceneAnimation(sceneBlock));
       });
 
-      // Final logo move after last scene
+      // After all scenes, bring logo to center
       showReel.add(
         gsap
           .timeline()
           .to(logo, {
-            duration: 1,
+            duration: 1.5,
             bottom: "50%",
             right: "50%",
             x: "50%",
             y: "50%",
-            scale: 2,
-            ease: "power2.out",
+            scale: 3,
+            ease: "elastic.out(1, 0.3)",
           })
           .to(
             "body",
